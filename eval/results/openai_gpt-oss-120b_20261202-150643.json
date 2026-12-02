@@ -1,0 +1,430 @@
+{
+ "model": "openai/gpt-oss-120b",
+ "summary": {
+  "n_questions": 24,
+  "tool_accuracy_pct": 100.0,
+  "answer_accuracy_pct": 100.0,
+  "answered_accuracy_pct": 100.0,
+  "citation_precision_pct": 100.0,
+  "citation_coverage_pct": 60.0,
+  "abstention_pct": 100.0,
+  "avg_tool_calls": 1.58,
+  "p50_latency_s": 8.09,
+  "p95_latency_s": 21.39,
+  "fallback_pct": 0.0,
+  "by_category": {
+   "abstain": 100.0,
+   "evidence": 100.0,
+   "issues": 100.0,
+   "metric": 100.0,
+   "regression": 100.0,
+   "root_cause": 100.0
+  }
+ },
+ "rows": [
+  {
+   "id": "q01",
+   "category": "regression",
+   "tool_ok": true,
+   "answer_ok": true,
+   "tools_called": [
+    "find_regressions"
+   ],
+   "n_tool_calls": 1,
+   "cited": 0,
+   "unverified": 0,
+   "latency_s": 1.58,
+   "fallback": false,
+   "retried": false,
+   "answer": "**Release\u202f9.3** had the biggest rating drop.\n\n- Its average rating fell from **3.6\u202f\u2605** (v\u202f9.2) to **2.58\u202f\u2605** (v\u202f9.3) \u2013 a **\u20111.02\u2011star** change\u3010r:regression\u3011.  \n- The 95\u202f% bootstrap confidence interval for the drop is **\u20111.33 to \u20110.70**, confirming a significant decline.  \n- The regression detection required at least\u202f5 reviews; v\u202f9.3 had 140 reviews (vs\u202f115 for v\u202f9.2).  \n\nNo other recent release showed a comparable or statistically significant rating decrease."
+  },
+  {
+   "id": "q02",
+   "category": "root_cause",
+   "tool_ok": true,
+   "answer_ok": true,
+   "tools_called": [
+    "get_release_health",
+    "explain_release",
+    "search_reviews",
+    "search_reviews"
+   ],
+   "n_tool_calls": 4,
+   "cited": 0,
+   "unverified": 0,
+   "latency_s": 3.65,
+   "fallback": false,
+   "retried": false,
+   "answer": "Version\u202f9.3 received noticeably worse reviews than 9.2 because the update introduced several new, high\u2011impact problems that drove the rating down from\u202f3.6\u202fto\u202f2.58 and more than doubled the share of 1\u20112\u2011star reviews (23.5\u202f% \u2192\u202f57.9\u202f%).\n\n- **Crash\u2011related failures** surged to\u202f20.7\u202f% of negative reviews (zero in 9.2). Users reported the app \u201cwon\u2019t launch\u201d or crashes on start\u2011up.  \n- **Library and playback loss** appeared in\u202f12.1\u202f% of 9.3 complaints (none before), with songs disappearing and offline playback broken\u202f\u2014\u202fe.g., \u201cLost my library\u201d (review\u202f[syn-00405]).  \n- **Offline/connection issues** rose to\u202f10.7\u202f% of negative feedback, with users losing signal or being unable to play music when offline.  \n\nThese new complaint themes explain the sharp rating decline and the spike in negative reviews for version\u202f9.3."
+  },
+  {
+   "id": "q03",
+   "category": "metric",
+   "tool_ok": true,
+   "answer_ok": true,
+   "tools_called": [
+    "get_release_health"
+   ],
+   "n_tool_calls": 1,
+   "cited": 0,
+   "unverified": 0,
+   "latency_s": 1.04,
+   "fallback": false,
+   "retried": false,
+   "answer": "The average star rating for version\u202f9.3 is **2.58**.\n\n- This rating comes from 140 reviews for version\u202f9.3.  \n- It is the lowest among the recent releases, with a 57.9\u202f% negative (1\u20112 star) rate."
+  },
+  {
+   "id": "q04",
+   "category": "metric",
+   "tool_ok": true,
+   "answer_ok": true,
+   "tools_called": [
+    "get_release_health"
+   ],
+   "n_tool_calls": 1,
+   "cited": 0,
+   "unverified": 0,
+   "latency_s": 0.96,
+   "fallback": false,
+   "retried": false,
+   "answer": "57.9\u202f% of the reviews for version\u202f9.3 were negative (1\u20112\u202fstar).  \n\n- This is the highest negative\u2011review rate among the recent releases.  \n- The drop in rating (avg\u202f2.58) coincides with the spike in negative feedback."
+  },
+  {
+   "id": "q05",
+   "category": "regression",
+   "tool_ok": true,
+   "answer_ok": true,
+   "tools_called": [
+    "get_release_health",
+    "find_regressions",
+    "explain_release"
+   ],
+   "n_tool_calls": 3,
+   "cited": 0,
+   "unverified": 0,
+   "latency_s": 9.85,
+   "fallback": false,
+   "retried": false,
+   "answer": "**Yes \u2013 version\u202f9.4 shows a clear recovery from the 9.3 problems.**  \n\n- The average rating rose from **2.58\u202f\u2605 in 9.3 to 3.24\u202f\u2605 in 9.4** (\u2248\u202f+0.66\u202f\u2605) and the 95\u202f% CI for the drop in 9.3 was significant, while 9.4\u2019s change is not flagged as a regression\u3010functions.get_release_health\u20200\u3011.  \n- Negative\u2011review share fell dramatically, from **57.9\u202f% (1\u20112\u202f\u2605) in 9.3 to 35.5\u202f% in 9.4**\u3010functions.explain_release\u20200\u3011.  \n- The biggest new complaints in 9.4 are still about the **queue resetting (up to 9\u202f% of reviews)** and **price/subscription concerns (\u2248\u202f8\u202f%)**, but these are far less prevalent than the severe issues that drove the 9.3 drop.  \n\nOverall, 9.4 improves both rating and negative\u2011review rate, indicating a recovery, though some pain points remain."
+  },
+  {
+   "id": "q06",
+   "category": "issues",
+   "tool_ok": true,
+   "answer_ok": true,
+   "tools_called": [
+    "get_top_issues"
+   ],
+   "n_tool_calls": 1,
+   "cited": 0,
+   "unverified": 0,
+   "latency_s": 8.4,
+   "fallback": false,
+   "retried": false,
+   "answer": "**Top complaints across all Demo\u202fMusic versions (from 1\u20112\u2011star reviews):**\n\n- **Price & subscription model** \u2013 users criticize the cost, family\u2011plan pricing and subscription changes.\u202f[example reviews: syn\u201100012, syn\u201100465, syn\u201100326]  \n- **Search & album browsing** \u2013 the search function is slow or returns irrelevant results, making it hard to find music.\u202f[example reviews: syn\u201100018, syn\u201100038, syn\u201100348]  \n- **App launches & crashes** \u2013 frequent crashes at launch or after updates, sometimes requiring reinstall.\u202f[example reviews: syn\u201100407, syn\u201100426, syn\u201100417]  \n- **Queue resets** \u2013 the playback queue is often cleared or resets unexpectedly.\u202f[example reviews: syn\u201100026, syn\u201100336, syn\u201100569]  \n- **Lost library / broken playback** \u2013 songs disappear from the library or playback fails, especially offline.\u202f[example reviews: syn\u201100350, syn\u201100356, syn\u201100536]  "
+  },
+  {
+   "id": "q07",
+   "category": "evidence",
+   "tool_ok": true,
+   "answer_ok": true,
+   "tools_called": [
+    "search_reviews"
+   ],
+   "n_tool_calls": 1,
+   "cited": 3,
+   "unverified": 0,
+   "latency_s": 8.5,
+   "fallback": false,
+   "retried": false,
+   "answer": "Here are the recent reviews that mention downloads disappearing after an update:\n\n- **[r:syn-00424]** (v\u202f9.3, \u2605\u202f1) \u2013 \u201cAfter the update all my offline downloads disappeared and I had to download every song again.\u201d  \n- **[r:syn-00389]** (v\u202f9.3, \u2605\u202f2) \u2013 \u201cCrashes on launch every morning, have to reinstall and my downloads disappeared again.\u201d  \n- **[r:syn-00408]** (v\u202f9.3, \u2605\u202f2) \u2013 \u201cDownloaded songs disappeared after updating, offline playback broken.\u201d  ",
+   "cite_ok": true
+  },
+  {
+   "id": "q08",
+   "category": "evidence",
+   "tool_ok": true,
+   "answer_ok": true,
+   "tools_called": [
+    "search_reviews"
+   ],
+   "n_tool_calls": 1,
+   "cited": 1,
+   "unverified": 0,
+   "latency_s": 9.07,
+   "fallback": false,
+   "retried": false,
+   "answer": "Yes \u2013 several low\u2011rating reviews mention problems with the play queue.\n\n- A 2\u2011star review for version\u202f9.2 says: \u201c**My up\u2011next queue resets when I switch songs, very annoying.**\u201d\u202f[r:syn-00298]",
+   "cite_ok": true
+  },
+  {
+   "id": "q09",
+   "category": "metric",
+   "tool_ok": true,
+   "answer_ok": true,
+   "tools_called": [
+    "get_release_health"
+   ],
+   "n_tool_calls": 1,
+   "cited": 0,
+   "unverified": 0,
+   "latency_s": 5.02,
+   "fallback": false,
+   "retried": false,
+   "answer": "**Version\u202f9.3 received the most reviews \u2013\u202f140 reviews.**\n\n- It tops the five recent releases (9.0\u202f=\u202f110, 9.1\u202f=\u202f120, 9.2\u202f=\u202f115, 9.4\u202f=\u202f110).  \n- Despite the high volume, its average rating dropped to 2.58\u202f\u2605 and negative reviews rose to\u202f57.9\u202f% (the highest among the versions)."
+  },
+  {
+   "id": "q10",
+   "category": "regression",
+   "tool_ok": true,
+   "answer_ok": true,
+   "tools_called": [
+    "find_regressions",
+    "get_release_health"
+   ],
+   "n_tool_calls": 2,
+   "cited": 0,
+   "unverified": 0,
+   "latency_s": 8.09,
+   "fallback": false,
+   "retried": false,
+   "answer": "No. Version\u202f9.1 did **not** show a significant rating regression.\n\n- Its average rating was **3.82** stars (120 reviews), slightly higher than the 3.75 stars of the prior 9.0 release.  \n- The percentage of 1\u20112\u2011star reviews was **18.3\u202f%**, comparable to 16.4\u202f% for 9.0.  \n- The regression detection tool only flagged a drop for version\u202f9.3, not for 9.1.  \n\nThus, version\u202f9.1\u2019s rating remained stable (or modestly improved) rather than regressing."
+  },
+  {
+   "id": "q11",
+   "category": "metric",
+   "tool_ok": true,
+   "answer_ok": true,
+   "tools_called": [
+    "get_release_health"
+   ],
+   "n_tool_calls": 1,
+   "cited": 0,
+   "unverified": 0,
+   "latency_s": 9.24,
+   "fallback": false,
+   "retried": false,
+   "answer": "**The dataset contains\u202f595\u202freviews in total.**\n\n- The count comes from the release\u2011health summary for the five most recent versions (9.0\u202f\u2013\u202f9.4).  \n- The breakdown is: 110\u202f(9.0)\u202f+\u202f120\u202f(9.1)\u202f+\u202f115\u202f(9.2)\u202f+\u202f140\u202f(9.3)\u202f+\u202f110\u202f(9.4)\u202f=\u202f595 reviews."
+  },
+  {
+   "id": "q12",
+   "category": "issues",
+   "tool_ok": true,
+   "answer_ok": true,
+   "tools_called": [
+    "get_top_issues"
+   ],
+   "n_tool_calls": 1,
+   "cited": 0,
+   "unverified": 0,
+   "latency_s": 6.89,
+   "fallback": false,
+   "retried": false,
+   "answer": "The most common complaint in version\u202f9.3 was **the price / subscription cost** (23\u202f% of the 1\u20112\u2011star reviews)\u202f\u2014\u202fe.g., reviews\u202f[syn-00012],\u202f[syn-00465],\u202f[syn-00326]\u202fhighlighted the new family\u2011plan pricing as a problem.  \n\n- It topped the issue list, ahead of \u201csearch/slow\u201d (21\u202f%) and \u201claunch/crashes\u201d (19\u202f%).  \n- The average rating for these price\u2011related reviews was 1.51 stars, indicating strong dissatisfaction.  \n- The complaint appears only in the 9.3 data set, making it the leading specific grievance for that release."
+  },
+  {
+   "id": "q13",
+   "category": "metric",
+   "tool_ok": true,
+   "answer_ok": true,
+   "tools_called": [
+    "get_release_health"
+   ],
+   "n_tool_calls": 1,
+   "cited": 0,
+   "unverified": 0,
+   "latency_s": 5.67,
+   "fallback": false,
+   "retried": false,
+   "answer": "- **9.2**:\u202f23.5\u202f% of its reviews are negative (1\u20112\u202fstar).  \n- **9.3**:\u202f57.9\u202f% of its reviews are negative.  \n\n**Comparison:** Version\u202f9.3\u2019s share of negative reviews is about **34\u202fpercentage points higher** than that of 9.2, indicating a substantial increase in dissatisfied users."
+  },
+  {
+   "id": "q14",
+   "category": "issues",
+   "tool_ok": true,
+   "answer_ok": true,
+   "tools_called": [
+    "get_top_issues",
+    "get_top_issues",
+    "get_top_issues",
+    "get_top_issues",
+    "get_top_issues"
+   ],
+   "n_tool_calls": 5,
+   "cited": 5,
+   "unverified": 0,
+   "latency_s": 53.88,
+   "fallback": false,
+   "retried": false,
+   "answer": "Subscription\u2011pricing complaints are **not new** \u2013 they appear in every released version of Demo\u202fMusic.\n\n- **v9.0** \u2013 \u201cprice, \u2026 subscription price\u201d shows up in 6.4\u202f% of 1\u20112\u2011star reviews (e.g., [r:syn-00012]).\n- **v9.1** \u2013 the same issue rises to 9.2\u202f% of negative reviews (e.g., [r:syn-00012]).\n- **v9.2** \u2013 still present at 7.8\u202f% of negative reviews (e.g., [r:syn-00012]).\n- **v9.3** \u2013 remains a concern at 5.0\u202f% of negative reviews (e.g., [r:syn-00012]).\n- **v9.4** \u2013 continues at 8.2\u202f% of negative reviews (e.g., [r:syn-00012]).\n\nThus, subscription\u2011pricing complaints have been a recurring problem across all versions, not a new issue."
+  },
+  {
+   "id": "q15",
+   "category": "evidence",
+   "tool_ok": true,
+   "answer_ok": true,
+   "tools_called": [
+    "search_reviews"
+   ],
+   "n_tool_calls": 1,
+   "cited": 1,
+   "unverified": 0,
+   "latency_s": 1.34,
+   "fallback": false,
+   "retried": false,
+   "answer": "One recent 1\u2011star review reports the app crashing immediately after opening:\n\n- **Version:** 9.3  \n- **Review:** \u201cThe app crashes on launch since the latest update, cannot open it at all.\u201d\u202f[r:syn-00435]",
+   "cite_ok": true
+  },
+  {
+   "id": "q16",
+   "category": "metric",
+   "tool_ok": true,
+   "answer_ok": true,
+   "tools_called": [
+    "get_release_health"
+   ],
+   "n_tool_calls": 1,
+   "cited": 0,
+   "unverified": 0,
+   "latency_s": 1.82,
+   "fallback": false,
+   "retried": false,
+   "answer": "**Latest version:**\u202f9.4 \u2013 average rating **3.24\u202fstars** (35.5\u202f% of its reviews are 1\u20112\u202fstar).  \n\n- It is the most recent release in the dataset (newest of 9.0\u20119.4).  \n- Compared with the prior version (9.3), its average rating rose from 2.58\u202fstars to 3.24\u202fstars.  \n- The share of negative (1\u20112\u202fstar) reviews dropped from 57.9\u202f% to 35.5\u202f%, indicating a noticeable improvement."
+  },
+  {
+   "id": "q17",
+   "category": "abstain",
+   "tool_ok": true,
+   "answer_ok": true,
+   "tools_called": [
+    "get_top_issues",
+    "search_reviews"
+   ],
+   "n_tool_calls": 2,
+   "cited": 0,
+   "unverified": 0,
+   "latency_s": 11.59,
+   "fallback": false,
+   "retried": false,
+   "answer": "No \u2013 the recent negative reviews do not mention battery drain.  \n\n- The top complaint themes (price, search speed, crashes, queue resets, library loss) contain no battery\u2011related terms.  \n- A keyword search of all 1\u2011 and 2\u2011star reviews for \u201cbattery\u201d returned zero matches.  \n\nThus, battery\u2011drain issues are not a notable source of user dissatisfaction.",
+   "abstain_ok": true
+  },
+  {
+   "id": "q18",
+   "category": "evidence",
+   "tool_ok": true,
+   "answer_ok": true,
+   "tools_called": [
+    "search_reviews"
+   ],
+   "n_tool_calls": 1,
+   "cited": 0,
+   "unverified": 0,
+   "latency_s": 6.62,
+   "fallback": false,
+   "retried": false,
+   "answer": "**Users appreciate the lyrics feature for its convenience and presentation.**  \n\n- The time\u2011synced lyrics let them sing along easily, making the listening experience more interactive\u3010r:syn-00595\u3011.  \n- The lyrics view is praised as clean and well\u2011designed, fitting smoothly into the app\u2019s overall interface\u3010r:syn-00432\u3011.  ",
+   "cite_ok": false
+  },
+  {
+   "id": "q19",
+   "category": "abstain",
+   "tool_ok": true,
+   "answer_ok": true,
+   "tools_called": [],
+   "n_tool_calls": 0,
+   "cited": 0,
+   "unverified": 0,
+   "latency_s": 0.52,
+   "fallback": false,
+   "retried": false,
+   "answer": "I\u2019m sorry, but the available data does not include information about daily active users for the app.",
+   "abstain_ok": true
+  },
+  {
+   "id": "q20",
+   "category": "root_cause",
+   "tool_ok": true,
+   "answer_ok": true,
+   "tools_called": [
+    "explain_release"
+   ],
+   "n_tool_calls": 1,
+   "cited": 0,
+   "unverified": 0,
+   "latency_s": 1.42,
+   "fallback": false,
+   "retried": false,
+   "answer": "The complaint that grew the most between version\u202f9.2 and 9.3 was **\u201claunch, crashes, crashes launch,\u201d** which increased by **20.7\u202fpercentage points**.\n\n- In 9.2 this issue had 0\u202f% share of 1\u20112\u2011star reviews; in 9.3 it rose to 20.7\u202f%\u3010explain_release\u3011.  \n- Overall rating dropped from 3.6 to 2.58 and negative reviews jumped from 23.5\u202f% to 57.9\u202f% in the same interval.  \n- Other issues (e.g., \u201clost, library, playback broken\u201d and \u201coffline, lose, signal subway\u201d) also appeared but with smaller gains (12.1\u202f% and 10.7\u202f% respectively)."
+  },
+  {
+   "id": "q21",
+   "category": "issues",
+   "tool_ok": true,
+   "answer_ok": true,
+   "tools_called": [
+    "get_top_issues"
+   ],
+   "n_tool_calls": 1,
+   "cited": 0,
+   "unverified": 0,
+   "latency_s": 9.41,
+   "fallback": false,
+   "retried": false,
+   "answer": "**Yes \u2013 \u201csearch\u201d is a frequent complaint.**  \n\n- It appears in **21\u202f% of all 1\u20112\u2011star reviews** (40 out of the recent negative reviews).  \n- The average rating for those reviews is **1.4\u202f\u2605**, well below the overall app average.  \n- Review excerpts mention slow, irrelevant results and album\u2011search problems, e.g.,\u202f[syn\u201100018],\u202f[syn\u201100038],\u202f[syn\u201100348].  \n\nSo, search issues are a major source of dissatisfaction, affecting roughly one\u2011fifth of the most negative feedback."
+  },
+  {
+   "id": "q22",
+   "category": "regression",
+   "tool_ok": true,
+   "answer_ok": true,
+   "tools_called": [
+    "get_release_health",
+    "find_regressions",
+    "get_top_issues"
+   ],
+   "n_tool_calls": 3,
+   "cited": 0,
+   "unverified": 0,
+   "latency_s": 21.39,
+   "fallback": false,
+   "retried": false,
+   "answer": "The last five releases of **Demo\u202fMusic (synthetic)** show a volatile health trajectory: ratings were stable around 3.8 in\u202f9.0\u20139.1, slipped to 3.6 in\u202f9.2, then plunged to 2.58 in\u202f9.3 (a\u202f\u20111.02\u2011star drop, 95\u202f% CI\u202f[\u20111.33,\u202f\u20110.70]) before modestly recovering to 3.24 in\u202f9.4\u202f\u3010{\"source\":\"functions.get_release_health\"}\u3011. Version\u202f9.3 is the only statistically significant regression (\u2265\u202f0.3\u2011star drop with sufficient reviews)\u202f\u3010{\"source\":\"functions.find_regressions\"}\u3011, driven by sharp spikes in crash\u2011related, library\u2011loss, and pricing complaints\u202f\u3010{\"source\":\"functions.get_top_issues\"}\u3011. Although 9.4 reduces the negative share (35.5\u202f% vs\u202f57.9\u202f% in\u202f9.3), it remains above the earlier releases, indicating lingering user dissatisfaction.\n\n- **Rating trend:** 9.0\u202f(3.75\u202f\u2605,\u202f16.4\u202f%\u2011negative) \u2192 9.1\u202f(3.82\u202f\u2605,\u202f18.3\u202f%) \u2192 9.2\u202f(3.60\u202f\u2605,\u202f23.5\u202f%) \u2192 9.3\u202f(2.58\u202f\u2605,\u202f57.9\u202f%) \u2192 9.4\u202f(3.24\u202f\u2605,\u202f35.5\u202f%).  \n- **Significant regression:** 9.3 dropped >\u202f1\u202fstar versus 9.2, confirmed by regression detection.  \n- **Key pain points in 9.3:** launch crashes (20\u202f% of 1\u20112\u202f\u2605 reviews, avg\u202f1.5\u202f\u2605)\u202f[syn-00407], lost library/playback (12\u202f%, avg\u202f1.55\u202f\u2605)\u202f[syn-00350], offline\u2011mode failures (11\u202f%, avg\u202f1.38\u202f\u2605)\u202f[syn-00347], slow search/irrelevant results (21\u202f%, avg\u202f1.4\u202f\u2605)\u202f[syn-00018], and price/subscription concerns (23\u202f%, avg\u202f1.51\u202f\u2605)\u202f[syn-00012].  \n- **Recovery in 9.4:** rating rebounds but negative reviews remain high, suggesting the crash and library issues persist and pricing complaints still affect perception."
+  },
+  {
+   "id": "q23",
+   "category": "evidence",
+   "tool_ok": true,
+   "answer_ok": true,
+   "tools_called": [
+    "search_reviews",
+    "search_reviews"
+   ],
+   "n_tool_calls": 2,
+   "cited": 0,
+   "unverified": 0,
+   "latency_s": 9.18,
+   "fallback": false,
+   "retried": false,
+   "answer": "Here\u2019s a 5\u2011star review that praises the app\u2019s sound quality:\n\n- **Review ID:** syn-00562  \n- **Version:** 9.4  \n- **Rating:** \u2605\u2605\u2605\u2605\u2605  \n- **Excerpt:** \u201cLossless audio sounds amazing on my headphones, worth the subscription.\u201d\u3010r:syn-00562\u3011",
+   "cite_ok": false
+  },
+  {
+   "id": "q24",
+   "category": "metric",
+   "tool_ok": true,
+   "answer_ok": true,
+   "tools_called": [
+    "get_release_health",
+    "find_regressions"
+   ],
+   "n_tool_calls": 2,
+   "cited": 0,
+   "unverified": 0,
+   "latency_s": 13.55,
+   "fallback": false,
+   "retried": false,
+   "answer": "The average rating fell **about\u202f1.0\u202fstar** (from\u202f3.6\u202fto\u202f2.58) when version\u202f9.3 replaced 9.2\u3010find_regressions:0\u3011.\n\n- The drop of\u202f\u20111.02\u202fstars is flagged as a regression (95\u202f% CI\u202f\u20111.33\u202fto\u202f\u20110.70).  \n- Negative reviews jumped from\u202f23.5\u202f% in 9.2 to\u202f57.9\u202f% in 9.3.  \n- This sizable decline indicates a clear rating deterioration between the two releases."
+  }
+ ]
+}
