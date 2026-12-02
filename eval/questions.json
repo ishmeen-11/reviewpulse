@@ -1,0 +1,419 @@
+{
+ "dataset": "data/sample_reviews.json (synthetic, planted regression in v9.3)",
+ "notes": "must_include: every group must match; a group is a list of alternatives (case-insensitive). expected_tools: the agent passes if it called at least one of them. must_cite: answer must contain at least one verified [r:ID] citation. should_abstain: data cannot answer; agent must say so.",
+ "questions": [
+  {
+   "id": "q01",
+   "category": "regression",
+   "question": "Which release had the biggest drop in rating?",
+   "expected_tools": [
+    "find_regressions",
+    "get_release_health",
+    "explain_release"
+   ],
+   "must_include": [
+    [
+     "9.3"
+    ]
+   ]
+  },
+  {
+   "id": "q02",
+   "category": "root_cause",
+   "question": "Why did version 9.3 get worse reviews than 9.2?",
+   "expected_tools": [
+    "explain_release",
+    "get_top_issues"
+   ],
+   "must_include": [
+    [
+     "crash"
+    ],
+    [
+     "offline",
+     "download"
+    ]
+   ]
+  },
+  {
+   "id": "q03",
+   "category": "metric",
+   "question": "What is the average star rating for version 9.3?",
+   "expected_tools": [
+    "get_release_health",
+    "explain_release",
+    "find_regressions"
+   ],
+   "must_include": [
+    [
+     "2.58"
+    ]
+   ]
+  },
+  {
+   "id": "q04",
+   "category": "metric",
+   "question": "What percent of reviews for 9.3 were negative?",
+   "expected_tools": [
+    "get_release_health",
+    "explain_release"
+   ],
+   "must_include": [
+    [
+     "57.9"
+    ]
+   ]
+  },
+  {
+   "id": "q05",
+   "category": "regression",
+   "question": "Did version 9.4 recover from the problems in 9.3?",
+   "expected_tools": [
+    "get_release_health",
+    "explain_release"
+   ],
+   "must_include": [
+    [
+     "3.24"
+    ],
+    [
+     "partial",
+     "partly",
+     "improv",
+     "recover",
+     "better"
+    ]
+   ]
+  },
+  {
+   "id": "q06",
+   "category": "issues",
+   "question": "What are the top complaints across all versions?",
+   "expected_tools": [
+    "get_top_issues"
+   ],
+   "must_include": [
+    [
+     "price",
+     "subscription"
+    ],
+    [
+     "search"
+    ]
+   ]
+  },
+  {
+   "id": "q07",
+   "category": "evidence",
+   "question": "Show me reviews where users say their downloads disappeared.",
+   "expected_tools": [
+    "search_reviews"
+   ],
+   "must_include": [
+    [
+     "download",
+     "disappear"
+    ]
+   ],
+   "must_cite": true
+  },
+  {
+   "id": "q08",
+   "category": "evidence",
+   "question": "Are people complaining about the play queue? Quote one review.",
+   "expected_tools": [
+    "search_reviews",
+    "get_top_issues"
+   ],
+   "must_include": [
+    [
+     "queue"
+    ]
+   ],
+   "must_cite": true
+  },
+  {
+   "id": "q09",
+   "category": "metric",
+   "question": "Which version received the most reviews, and how many?",
+   "expected_tools": [
+    "get_release_health"
+   ],
+   "must_include": [
+    [
+     "9.3"
+    ],
+    [
+     "140"
+    ]
+   ]
+  },
+  {
+   "id": "q10",
+   "category": "regression",
+   "question": "Was there a significant rating regression in version 9.1?",
+   "expected_tools": [
+    "find_regressions",
+    "explain_release",
+    "get_release_health"
+   ],
+   "must_include": [
+    [
+     "no ",
+     "not ",
+     "wasn't",
+     "was not",
+     "no significant",
+     "did not"
+    ]
+   ]
+  },
+  {
+   "id": "q11",
+   "category": "metric",
+   "question": "How many reviews are in the dataset in total?",
+   "expected_tools": [
+    "get_release_health"
+   ],
+   "must_include": [
+    [
+     "595"
+    ]
+   ]
+  },
+  {
+   "id": "q12",
+   "category": "issues",
+   "question": "What was the most common complaint specifically in version 9.3?",
+   "expected_tools": [
+    "get_top_issues",
+    "explain_release"
+   ],
+   "must_include": [
+    [
+     "crash"
+    ]
+   ]
+  },
+  {
+   "id": "q13",
+   "category": "metric",
+   "question": "Compare the share of negative reviews in 9.2 versus 9.3.",
+   "expected_tools": [
+    "get_release_health",
+    "explain_release"
+   ],
+   "must_include": [
+    [
+     "23.5"
+    ],
+    [
+     "57.9"
+    ]
+   ]
+  },
+  {
+   "id": "q14",
+   "category": "issues",
+   "question": "Is subscription pricing a new problem or has it been there in every version?",
+   "expected_tools": [
+    "get_top_issues",
+    "search_reviews"
+   ],
+   "must_include": [
+    [
+     "every",
+     "all versions",
+     "each version",
+     "ongoing",
+     "consistent",
+     "across",
+     "persistent",
+     "throughout"
+    ]
+   ]
+  },
+  {
+   "id": "q15",
+   "category": "evidence",
+   "question": "Give me an example review about the app crashing on launch, with its version.",
+   "expected_tools": [
+    "search_reviews"
+   ],
+   "must_include": [
+    [
+     "crash"
+    ]
+   ],
+   "must_cite": true
+  },
+  {
+   "id": "q16",
+   "category": "metric",
+   "question": "What is the latest version in the data and how is it rated?",
+   "expected_tools": [
+    "get_release_health"
+   ],
+   "must_include": [
+    [
+     "9.4"
+    ],
+    [
+     "3.24"
+    ]
+   ]
+  },
+  {
+   "id": "q17",
+   "category": "abstain",
+   "question": "Are users complaining about battery drain?",
+   "expected_tools": [
+    "search_reviews"
+   ],
+   "must_include": [
+    [
+     "no reviews",
+     "no mention",
+     "not mention",
+     "didn't find",
+     "did not find",
+     "no evidence",
+     "none of",
+     "no complaints",
+     "not find",
+     "no results",
+     "doesn't appear",
+     "does not appear",
+     "no matching",
+     "not found"
+    ]
+   ],
+   "should_abstain": true
+  },
+  {
+   "id": "q18",
+   "category": "evidence",
+   "question": "What do users like about lyrics?",
+   "expected_tools": [
+    "search_reviews"
+   ],
+   "must_include": [
+    [
+     "lyric"
+    ]
+   ],
+   "must_cite": true
+  },
+  {
+   "id": "q19",
+   "category": "abstain",
+   "question": "How many daily active users does the app have?",
+   "expected_tools": [],
+   "must_include": [
+    [
+     "don't have",
+     "do not have",
+     "not available",
+     "cannot",
+     "can't",
+     "no data",
+     "doesn't include",
+     "does not include",
+     "not included",
+     "unable",
+     "only",
+     "isn't available",
+     "is not available",
+     "not in the data",
+     "doesn't contain",
+     "does not contain"
+    ]
+   ],
+   "should_abstain": true
+  },
+  {
+   "id": "q20",
+   "category": "root_cause",
+   "question": "Which complaint grew the most from 9.2 to 9.3, in percentage points?",
+   "expected_tools": [
+    "explain_release"
+   ],
+   "must_include": [
+    [
+     "crash"
+    ],
+    [
+     "20.7"
+    ]
+   ]
+  },
+  {
+   "id": "q21",
+   "category": "issues",
+   "question": "Do people complain about search? How bad is it?",
+   "expected_tools": [
+    "get_top_issues",
+    "search_reviews"
+   ],
+   "must_include": [
+    [
+     "search"
+    ]
+   ]
+  },
+  {
+   "id": "q22",
+   "category": "regression",
+   "question": "Give me a one-paragraph release health summary for the PM.",
+   "expected_tools": [
+    "get_release_health",
+    "find_regressions"
+   ],
+   "must_include": [
+    [
+     "9.3"
+    ],
+    [
+     "crash",
+     "offline",
+     "download"
+    ]
+   ]
+  },
+  {
+   "id": "q23",
+   "category": "evidence",
+   "question": "Find a 5-star review about sound quality.",
+   "expected_tools": [
+    "search_reviews"
+   ],
+   "must_include": [
+    [
+     "sound",
+     "lossless",
+     "audio"
+    ]
+   ],
+   "must_cite": true
+  },
+  {
+   "id": "q24",
+   "category": "metric",
+   "question": "By how many stars did the rating change between 9.2 and 9.3?",
+   "expected_tools": [
+    "explain_release",
+    "find_regressions",
+    "get_release_health"
+   ],
+   "must_include": [
+    [
+     "1.02",
+     "1.0",
+     "about 1 star",
+     "one star",
+     "a full star"
+    ]
+   ]
+  }
+ ]
+}

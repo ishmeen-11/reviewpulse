@@ -1,5 +1,7 @@
 # ReviewPulse
 
+![tests](https://github.com/ishmeen-11/reviewpulse/actions/workflows/tests.yml/badge.svg)
+
 **An App Store review intelligence agent.** Point it at any iOS app and it pulls the most recent
 App Store reviews, finds which release made ratings drop, explains *why* (which complaints grew),
 and lets you ask questions in plain English to a tool-calling LLM agent whose answers are grounded
@@ -14,11 +16,13 @@ in real reviews.
 | **Ingest** reviews for any app and country | Apple's public RSS feed (up to 500 most recent reviews), stored in SQLite so data builds up across runs |
 | **Release health**: rating and % negative per version | pandas, numeric version sorting (1.10 > 1.9) |
 | **Regression detection**: which release got worse | Rating drop ≥ 0.3★ vs the previous release **and** a 95% bootstrap CI entirely below zero, so noisy dips are ignored |
-| **Complaint themes** | TF-IDF + NMF topic model on 1-2★ reviews, plus each theme's share per version |
+| **Complaint themes** | TF-IDF + NMF topic model on 1-2★ reviews, plus each theme's share per version; the LLM names each theme from its example reviews (validated JSON, falls back to term labels) |
+| **Hybrid search** | Sentence embeddings (MiniLM) + TF-IDF fused with Reciprocal Rank Fusion, so "force closes" finds "crashes on launch" |
 | **Root cause of a bad release** | `release_diff`: which themes grew most versus the previous version |
 | **Ask ReviewPulse** | LLM agent (Groq, Llama 3.3 70B) that calls 5 tools and cites reviews as `[r:ID]` |
 | **Grounding check** | Every citation is checked against the review ids the tools actually returned; anything else is removed and flagged |
 | **Works without an LLM** | Deterministic release brief from the same tools if there is no key or the API fails |
+| **Evaluation harness** | 24 questions with known answers, scored on tool selection, answer accuracy, citation precision and abstention |
 
 ![Top issues](docs/top_issues.png)
 
@@ -62,7 +66,7 @@ flowchart LR
 git clone https://github.com/ishmeen-11/reviewpulse && cd reviewpulse
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
-pytest -q                 # 17 tests
+pytest -q                 # 31 tests, no API key or network needed
 streamlit run app.py
 ```
 
@@ -77,6 +81,43 @@ streamlit run app.py
 Push to GitHub → share.streamlit.io → New app → pick the repo and `app.py` → add `GROQ_API_KEY`
 under *Secrets*.
 
+## Evaluation
+
+`eval/questions.json` holds 24 questions about the demo dataset, where the right answers are known
+because the data is generated. They cover metrics, regressions, root cause, complaint themes, evidence
+requests and two questions the data **cannot** answer (battery drain, daily active users). Every check is
+deterministic; there's no LLM-as-judge.
+
+```bash
+export GROQ_API_KEY=gsk_...
+python -m eval.run_eval            # writes eval/REPORT.md and eval/results/*.json
+python -m eval.run_eval --model llama-3.1-8b-instant   # compare a smaller model
+```
+
+| Metric | What it measures |
+|---|---|
+| Tool-selection accuracy | called at least one appropriate tool |
+| Answer accuracy | every required fact (e.g. "9.3", "2.58", "crash") appears in the answer |
+| Citation precision | cited review ids that a tool actually returned / all cited ids |
+| Citation coverage | evidence questions answered with at least one verified citation |
+| Abstention | says "the data doesn't show this" instead of inventing an answer |
+| Latency p50/p95, tool calls, fallback rate | cost and reliability |
+
+The latest report shows in the app's **Evaluation** tab.
+
+## Testing
+
+31 pytest tests run in CI on every push (GitHub Actions, Python 3.11 and 3.12), with no network or API key:
+- ingest parsing and pagination with a fake HTTP session; SQLite upsert idempotency
+- regression detection catches the planted bad release and ignores stable ones
+- tool argument validation (bad types, out-of-range values, unknown tools)
+- agent loop with a scripted fake LLM: tool use, step budget, fallback, invented citations removed
+- the real HTTP client against a local fake OpenAI-compatible server: tool-call message format,
+  retries on 503, no retry on 401
+- hybrid search finds synonyms that keyword search misses (with a toy encoder)
+- LLM topic naming: JSON validation and per-topic fallback
+- the evaluation harness end to end, including catching a model that invents citations
+
 ## Design decisions (interview talking points)
 
 - **Bootstrap CI for regressions, not just "the rating went down".** App Store ratings are noisy and
@@ -88,13 +129,17 @@ under *Secrets*.
 - **Fail soft.** Tool errors become messages to the model, the loop has a step budget, the LLM client
   retries 429/5xx with exponential backoff, and there's a no-LLM fallback.
 - **Provider-agnostic client.** Any OpenAI-compatible endpoint works, so the model can be swapped without code changes.
+- **RRF instead of weighted score blending.** TF-IDF and cosine scores live on different scales; fusing
+  ranks avoids tuning a weight and is robust when one retriever returns nothing.
+- **Evaluate with checks, not vibes.** Synthetic data with a planted regression gives ground truth, so
+  the agent's accuracy and grounding can be measured and compared across models and prompts.
 
 ## Limitations and next steps
 
 - The RSS feed only returns ~500 recent reviews per app per country. Running ingestion on a schedule
   (the SQLite store dedupes) builds history over time.
-- Topic labels are top terms. Next step: have the LLM name each topic from its example reviews.
-- TF-IDF search misses synonyms ("crash" vs "force closes"). Next step: sentence embeddings plus hybrid search.
+- The evaluation set is synthetic. Next step: hand-label 50 real Apple Music reviews to evaluate on real data.
+- Add a reranker (cross-encoder) on top of hybrid search.
 - Multi-country comparison and alerting (e.g., Slack when a new release regresses).
 
 ## Project layout
@@ -105,9 +150,13 @@ reviewpulse/
   store.py      SQLite storage (upsert, load)
   analytics.py  release health, regressions, NMF topics, release diff, search
   tools.py      tool functions + JSON schemas + argument validation
+  semantic.py   embeddings + hybrid search with Reciprocal Rank Fusion
   llm.py        OpenAI-compatible chat client with retries
+  llm_labels.py LLM-written topic names, validated, with fallback
   agent.py      tool-calling loop, citation check, no-LLM brief
+  evaluation.py scoring and reporting for the agent eval
+eval/           question set + run_eval.py CLI
 app.py          Streamlit UI
-tests/          pytest suite (ingest, analytics, tools, agent with a scripted fake LLM)
+tests/          31 pytest tests (see Testing)
 scripts/        synthetic demo data generator
 ```

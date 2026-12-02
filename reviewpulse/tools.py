@@ -27,10 +27,24 @@ class ReviewContext:
     search_index: A.ReviewSearch | None = None
 
     @classmethod
-    def build(cls, df: pd.DataFrame, app_name: str = "the app", n_topics: int = 6):
+    def build(cls, df: pd.DataFrame, app_name: str = "the app", n_topics: int = 6,
+              encoder=None, client=None):
+        """Precompute topics and the search index.
+
+        encoder: optional embedding function -> hybrid search (see semantic.py)
+        client:  optional LLM client -> human-readable topic names (llm_labels.py)
+        """
         topics, assigned = A.extract_topics(df, n_topics=n_topics)
+        if client is not None:
+            from .llm_labels import label_topics
+            topics = label_topics(topics, df, client)
+        if encoder is not None:
+            from .semantic import HybridSearch
+            index = HybridSearch(df, encoder)
+        else:
+            index = A.ReviewSearch(df)
         return cls(df=df, app_name=app_name, topics=topics, assigned=assigned,
-                   search_index=A.ReviewSearch(df))
+                   search_index=index)
 
     @property
     def versions(self) -> list[str]:

@@ -34,9 +34,11 @@ class ChatClient:
             raise LLMError("No API key. Set GROQ_API_KEY (or LLM_API_KEY).")
 
     def chat(self, messages: list[dict], tools: list[dict] | None = None,
-             temperature: float = 0.1) -> dict:
+             temperature: float = 0.1, json_mode: bool = False) -> dict:
         """Send one request and return the assistant message dict."""
         body = {"model": self.model, "messages": messages, "temperature": temperature}
+        if json_mode:
+            body["response_format"] = {"type": "json_object"}
         if tools:
             body["tools"] = tools
             body["tool_choice"] = "auto"

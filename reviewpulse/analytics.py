@@ -225,6 +225,8 @@ def release_diff(df: pd.DataFrame, topics: list[dict], assigned: pd.DataFrame,
 class ReviewSearch:
     """TF-IDF keyword search over review text."""
 
+    mode = "keyword (TF-IDF)"
+
     def __init__(self, df: pd.DataFrame):
         self.df = df.reset_index(drop=True)
         self.vec = TfidfVectorizer(stop_words="english", ngram_range=(1, 2), sublinear_tf=True)

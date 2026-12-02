@@ -1,2 +1,7 @@
--r requirements.txt
+# Tests don't need torch: they use a fake encoder (see tests/test_upgrades.py)
+streamlit>=1.50
+pandas>=2.0
+numpy>=1.26
+scikit-learn>=1.4
+requests>=2.31
 pytest>=8.0

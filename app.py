@@ -11,6 +11,8 @@ from reviewpulse import analytics as A
 from reviewpulse.agent import ReviewAgent, release_brief
 from reviewpulse.ingest import fetch_reviews
 from reviewpulse.llm import ChatClient, LLMError
+from reviewpulse.llm_labels import label_topics
+from reviewpulse.semantic import load_encoder
 from reviewpulse.store import ReviewStore
 from reviewpulse.tools import ReviewContext
 
@@ -23,6 +25,7 @@ PRESET_APPS = {
     "Apple Store": "375380948",
 }
 DEMO_PATH = Path(__file__).parent / "data" / "sample_reviews.json"
+REPORT_PATH = Path(__file__).parent / "eval" / "REPORT.md"
 
 st.set_page_config(page_title="ReviewPulse", page_icon="📈", layout="wide")
 
@@ -44,10 +47,17 @@ def load_demo() -> pd.DataFrame:
     return pd.DataFrame(json.loads(DEMO_PATH.read_text())["reviews"])
 
 
+@st.cache_resource(show_spinner="Loading embedding model…")
+def get_encoder():
+    return load_encoder()
+
+
 @st.cache_resource(show_spinner="Analyzing reviews…")
-def build_context(cache_key: str, _df: pd.DataFrame, app_name: str) -> ReviewContext:
+def build_context(cache_key: str, _df: pd.DataFrame, app_name: str,
+                  semantic: bool) -> ReviewContext:
     # Leading underscore: Streamlit does not hash _df; cache_key identifies the data.
-    return ReviewContext.build(_df, app_name=app_name)
+    return ReviewContext.build(_df, app_name=app_name,
+                               encoder=get_encoder() if semantic else None)
 
 
 def get_client():
@@ -77,8 +87,12 @@ with st.sidebar:
         country = st.text_input("Country code", "us", max_chars=2).lower()
         pages = st.slider("Pages (50 reviews each)", 1, 10, 10)
     st.divider()
+    semantic = st.toggle("Semantic search (embeddings)", value=True,
+                         help="Hybrid keyword + embedding search. Falls back to keyword "
+                              "search if sentence-transformers isn't installed.")
     st.text_input("Groq API key (optional)", type="password", key="api_key",
-                  help="Enables the chat agent. Without it you still get the automatic brief.")
+                  help="Enables the chat agent and AI topic names. Without it you still "
+                       "get the analytics and the automatic brief.")
 
 if source == "Live App Store":
     if not app_id:
@@ -98,7 +112,13 @@ if df.empty:
     st.warning("No reviews found for this app and country.")
     st.stop()
 
-ctx = build_context(f"{app_name}|{len(df)}|{df['review_id'].iloc[-1]}", df, app_name)
+ctx = build_context(f"{app_name}|{len(df)}|{df['review_id'].iloc[-1]}|{semantic}",
+                    df, app_name, semantic)
+client = get_client()
+if client is not None and not getattr(ctx, "llm_labeled", False):
+    with st.spinner("Naming complaint themes…"):
+        ctx.topics = label_topics(ctx.topics, ctx.df, client)
+    ctx.llm_labeled = True
 summary = A.version_summary(ctx.df)
 regressions = A.detect_regressions(ctx.df)
 
@@ -110,8 +130,8 @@ c2.metric("Avg rating", f"{ctx.df['rating'].mean():.2f}★")
 c3.metric("Versions", len(summary))
 c4.metric("Regressions flagged", len(regressions))
 
-tab_health, tab_issues, tab_ask, tab_brief = st.tabs(
-    ["Release health", "Top issues", "Ask ReviewPulse", "Brief"])
+tab_health, tab_issues, tab_ask, tab_brief, tab_eval = st.tabs(
+    ["Release health", "Top issues", "Ask ReviewPulse", "Brief", "Evaluation"])
 
 with tab_health:
     for r in regressions:
@@ -135,9 +155,12 @@ with tab_issues:
         st.info("Not enough negative reviews to learn complaint themes.")
     else:
         st.subheader("Complaint themes (TF-IDF + NMF on 1-2★ reviews)")
-        st.dataframe(pd.DataFrame(ctx.topics)[["label", "n_reviews", "share_of_reviews",
-                                               "avg_rating", "top_terms"]],
-                     width="stretch", hide_index=True)
+        cols = ["label", "summary", "n_reviews", "share_of_reviews", "avg_rating", "top_terms"]
+        tdf = pd.DataFrame(ctx.topics)
+        st.dataframe(tdf[[c for c in cols if c in tdf.columns]], width="stretch",
+                     hide_index=True)
+        if client is None:
+            st.caption("Add a Groq key to get AI-written theme names and summaries.")
         share = A.topic_share_by_version(ctx.df, ctx.assigned)
         share.columns = [next(t["label"] for t in ctx.topics if t["topic_id"] == c)
                          for c in share.columns]
@@ -147,7 +170,7 @@ with tab_issues:
         st.json(A.release_diff(ctx.df, ctx.topics, ctx.assigned, version))
 
 with tab_ask:
-    client = get_client()
+    st.caption(f"Search mode: {ctx.search_index.mode}")
     if client is None:
         st.info("Add a Groq API key in the sidebar to chat with the agent. "
                 "Free keys: console.groq.com")
@@ -176,3 +199,14 @@ with tab_ask:
 
 with tab_brief:
     st.markdown(release_brief(ctx))
+
+with tab_eval:
+    st.subheader("How well does the agent do?")
+    st.markdown("24 questions with known answers on the synthetic dataset, scored with "
+                "deterministic checks: tool selection, answer facts, citation grounding and "
+                "abstention on questions the data can't answer. Run "
+                "`python -m eval.run_eval` to regenerate.")
+    if REPORT_PATH.exists():
+        st.markdown(REPORT_PATH.read_text())
+    else:
+        st.info("No evaluation report yet. Run `python -m eval.run_eval` with a Groq key.")
