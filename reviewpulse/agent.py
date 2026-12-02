@@ -26,6 +26,10 @@ Rules:
 - When you mention specific reviews, cite them as [r:REVIEW_ID] using ids from tool results.
 - Prefer concrete numbers: versions, ratings, % negative, change in points.
 - If the tools do not contain the answer, say so plainly.
+- Only call a rating change an improvement or a decline if find_regressions flags it;
+  otherwise say the change is small or not statistically significant, especially for
+  versions with few reviews.
+- When a release did worse, call explain_release to say WHY (which complaints grew).
 - Keep the answer short: a direct answer first, then 2-4 supporting bullets.
 Known versions (oldest to newest): {versions}"""
 
@@ -103,7 +107,8 @@ class ReviewAgent:
                     _collect_ids(result, retrieved)
                     trace.append({"tool": name, "args": args, "result": result})
                     messages.append({"role": "tool", "tool_call_id": call["id"],
-                                     "content": json.dumps(result, default=str)[:12000]})
+                                     "content": json.dumps(result, default=str,
+                                                           separators=(",", ":"))[:6000]})
 
             # Step budget used up: ask for a final answer with no more tools.
             messages.append({"role": "user",

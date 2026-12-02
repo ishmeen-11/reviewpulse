@@ -255,7 +255,7 @@ class ReviewSearch:
         return results
 
 
-def review_card(row, score: float | None = None, max_chars: int = 400) -> dict:
+def review_card(row, score: float | None = None, max_chars: int = 280) -> dict:
     card = {
         "review_id": str(row["review_id"]),
         "version": str(row["version"]),

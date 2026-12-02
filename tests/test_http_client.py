@@ -91,3 +91,35 @@ def test_client_does_not_retry_bad_key(server):
         ChatClient(api_key="wrong", base_url=server, model="fake").chat(
             [{"role": "user", "content": "hi"}])
     assert len(FakeOpenAI.requests_seen) == 1
+
+
+def test_retry_delay_honors_provider_hints():
+    from reviewpulse.llm import retry_delay
+
+    class R:
+        def __init__(self, headers=None, text=""):
+            self.headers, self.text = headers or {}, text
+
+    assert retry_delay(R({"retry-after": "3"}), 0) == 3.5
+    assert retry_delay(R(text="Rate limit reached. Please try again in 7.25s."), 0) == 7.75
+    assert retry_delay(R(text="Please try again in 1m2s"), 0) == 60.0  # capped at 60s
+    assert retry_delay(None, 2) == 4.0
+
+
+def test_eval_retries_rate_limited_question(ctx):
+    from reviewpulse.evaluation import run_eval
+
+    class FlakyThenFine:
+        def __init__(self):
+            self.calls = 0
+
+        def chat(self, messages, tools=None, temperature=0.1, json_mode=False):
+            self.calls += 1
+            if self.calls == 1:
+                raise RuntimeError("HTTP 429")
+            return {"content": "v9.3 is the worst release."}
+
+    q = [{"id": "x", "question": "worst release?", "expected_tools": [],
+          "must_include": [["9.3"]]}]
+    rows, summary = run_eval(ctx, FlakyThenFine(), q, retry_cooldown_s=0.01)
+    assert rows[0]["retried"] and rows[0]["answer_ok"] and summary["fallback_pct"] == 0.0

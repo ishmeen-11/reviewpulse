@@ -66,7 +66,7 @@ flowchart LR
 git clone https://github.com/ishmeen-11/reviewpulse && cd reviewpulse
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
-pytest -q                 # 31 tests, no API key or network needed
+pytest -q                 # 33 tests, no API key or network needed
 streamlit run app.py
 ```
 
@@ -103,17 +103,20 @@ python -m eval.run_eval --model llama-3.1-8b-instant   # compare a smaller model
 | Abstention | says "the data doesn't show this" instead of inventing an answer |
 | Latency p50/p95, tool calls, fallback rate | cost and reliability |
 
-The latest report shows in the app's **Evaluation** tab.
+If a question hits the provider's rate limit, the runner waits and retries it once; the report
+shows accuracy on all questions and on the questions the LLM actually answered, plus the fallback
+rate, so quota problems aren't confused with agent mistakes. The latest report shows in the app's
+**Evaluation** tab.
 
 ## Testing
 
-31 pytest tests run in CI on every push (GitHub Actions, Python 3.9, 3.11 and 3.12), with no network or API key:
+33 pytest tests run in CI on every push (GitHub Actions, Python 3.9, 3.11 and 3.12), with no network or API key:
 - ingest parsing and pagination with a fake HTTP session; SQLite upsert idempotency
 - regression detection catches the planted bad release and ignores stable ones
 - tool argument validation (bad types, out-of-range values, unknown tools)
 - agent loop with a scripted fake LLM: tool use, step budget, fallback, invented citations removed
 - the real HTTP client against a local fake OpenAI-compatible server: tool-call message format,
-  retries on 503, no retry on 401
+  retries on 503, no retry on 401, honoring the provider's "retry after" time on 429
 - hybrid search finds synonyms that keyword search misses (with a toy encoder)
 - LLM topic naming: JSON validation and per-topic fallback
 - the evaluation harness end to end, including catching a model that invents citations
@@ -157,6 +160,6 @@ reviewpulse/
   evaluation.py scoring and reporting for the agent eval
 eval/           question set + run_eval.py CLI
 app.py          Streamlit UI
-tests/          31 pytest tests (see Testing)
+tests/          33 pytest tests (see Testing)
 scripts/        synthetic demo data generator
 ```

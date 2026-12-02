@@ -28,7 +28,9 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("--model", default=None, help="override LLM_MODEL")
     ap.add_argument("--limit", type=int, default=None)
-    ap.add_argument("--pause", type=float, default=2.0, help="seconds between questions")
+    ap.add_argument("--pause", type=float, default=4.0, help="seconds between questions")
+    ap.add_argument("--retry-cooldown", type=float, default=30.0,
+                    help="if a question hits the rate limit, wait this long and retry once")
     ap.add_argument("--max-steps", type=int, default=6)
     args = ap.parse_args()
 
@@ -40,10 +42,12 @@ def main() -> None:
 
     def progress(i, n, row):
         mark = "✓" if row["answer_ok"] and row["tool_ok"] else "✗"
-        print(f"[{i:>2}/{n}] {mark} {row['id']} {row['tools_called']} {row['latency_s']}s")
+        note = " (LLM unavailable)" if row["fallback"] else (" (retried)" if row["retried"] else "")
+        print(f"[{i:>2}/{n}] {mark} {row['id']} {row['tools_called']} {row['latency_s']}s{note}")
 
     rows, summary = run_eval(ctx, client, questions, max_steps=args.max_steps,
-                             pause_s=args.pause, on_progress=progress)
+                             pause_s=args.pause, on_progress=progress,
+                             retry_cooldown_s=args.retry_cooldown)
 
     out_dir = ROOT / "eval" / "results"
     out_dir.mkdir(exist_ok=True)

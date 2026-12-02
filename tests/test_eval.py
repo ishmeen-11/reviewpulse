@@ -43,7 +43,7 @@ class MockLLM:
                     "name": "search_reviews", "arguments": json.dumps({"query": q[:80]})}},
             ]}
         blob = " ".join(m["content"] for m in tool_msgs)
-        ids = re.findall(r'"review_id": "([^"]+)"', blob)
+        ids = re.findall(r'"review_id":\s*"([^"]+)"', blob)
         if self.honest:
             cite = f"[r:{ids[0]}]" if ids else ""
         else:
