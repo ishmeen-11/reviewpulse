@@ -107,7 +107,7 @@ The latest report shows in the app's **Evaluation** tab.
 
 ## Testing
 
-31 pytest tests run in CI on every push (GitHub Actions, Python 3.11 and 3.12), with no network or API key:
+31 pytest tests run in CI on every push (GitHub Actions, Python 3.9, 3.11 and 3.12), with no network or API key:
 - ingest parsing and pagination with a fake HTTP session; SQLite upsert idempotency
 - regression detection catches the planted bad release and ignores stable ones
 - tool argument validation (bad types, out-of-range values, unknown tools)
