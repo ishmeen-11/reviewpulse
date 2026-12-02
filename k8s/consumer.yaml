@@ -1,0 +1,30 @@
+# Kafka -> Postgres writers. Both replicas join one consumer group, so Kafka
+# splits the topic's 3 partitions between them; a 3rd replica would get one each,
+# a 4th would sit idle (parallelism is capped by the partition count).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: consumer
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: consumer } }
+  template:
+    metadata: { labels: { app: consumer } }
+    spec:
+      terminationGracePeriodSeconds: 30   # SIGTERM -> finish the batch -> commit -> exit
+      securityContext: { runAsNonRoot: true }
+      containers:
+        - name: consumer
+          image: reviewpulse:latest
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "reviewpulse.cli", "consume"]
+          envFrom:
+            - configMapRef: { name: reviewpulse-config }
+            - secretRef: { name: postgres-credentials }
+          env:
+            # Kubernetes expands $(VAR) from variables defined above (envFrom included)
+            - name: DATABASE_URL
+              value: "postgresql://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_HOST):5432/$(POSTGRES_DB)"
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }

@@ -1,9 +1,5 @@
 # Deploy requirements (Streamlit Cloud reads this file)
-streamlit>=1.50
-pandas>=2.0
-numpy>=1.26
-scikit-learn>=1.4
-requests>=2.31
+-r requirements-core.txt
 # Semantic search: CPU-only torch keeps the install small
 --extra-index-url https://download.pytorch.org/whl/cpu
 torch

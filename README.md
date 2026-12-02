@@ -13,7 +13,9 @@ in real reviews.
 
 | Feature | How |
 |---|---|
-| **Ingest** reviews for any app and country | Apple's public RSS feed (up to 500 most recent reviews), stored in SQLite so data builds up across runs |
+| **Ingest** reviews for any app and country | Apple's public RSS feed (up to 500 most recent reviews), stored in SQLite locally or PostgreSQL when deployed, so data builds up across runs |
+| **Streaming pipeline** | Kafka producer (Kubernetes CronJob) → topic with 3 partitions → consumer group writing to Postgres; idempotent upserts, offsets committed only after the DB transaction, dead-letter topic for bad messages |
+| **Deployment** | One Docker image; Docker Compose for one machine; Kubernetes manifests (StatefulSets, Deployments, CronJob, probes, resource limits) tested on a real cluster in CI |
 | **Release health**: rating and % negative per version | pandas, numeric version sorting (1.10 > 1.9) |
 | **Regression detection**: which release got worse | Rating drop ≥ 0.3★ vs the previous release **and** a 95% bootstrap CI entirely below zero, so noisy dips are ignored |
 | **Complaint themes** | TF-IDF + NMF topic model on 1-2★ reviews, plus each theme's share per version; the LLM names each theme from its example reviews (validated JSON, falls back to term labels) |
@@ -31,7 +33,7 @@ in real reviews.
 ```mermaid
 flowchart LR
     RSS[App Store RSS feed] --> I[ingest.py<br/>fetch + parse]
-    I --> DB[(SQLite<br/>store.py)]
+    I --> DB[(SQLite or Postgres<br/>store.py)]
     DB --> A[analytics.py<br/>health · regressions · NMF topics · search]
     A --> T[tools.py<br/>5 tools + JSON schemas + validation]
     T --> AG[agent.py<br/>tool-calling loop + citation check]
@@ -60,13 +62,66 @@ flowchart LR
 | `explain_release(version)` | change vs the previous release and the fastest-growing themes |
 | `search_reviews(query, version, max_rating, k)` | matching reviews with ids and text |
 
-## Run it
+## Production pipeline (Kafka, Postgres, Kubernetes)
+
+```mermaid
+flowchart LR
+    CJ[CronJob<br/>fetch-reviews, every 6h] -->|produce| K[(Kafka topic<br/>reviews, 3 partitions)]
+    K --> C1[consumer pod 1]
+    K --> C2[consumer pod 2]
+    C1 --> PG[(Postgres<br/>StatefulSet + PVC)]
+    C2 --> PG
+    K -. bad messages .-> DLQ[(reviews.dlq)]
+    PG --> APP[Streamlit app<br/>Deployment x2 + Service]
+```
+
+**Why a stream?** The fetcher and the database are decoupled: the CronJob finishes in seconds even
+if Postgres is slow or restarting, because Kafka buffers. Writes scale out by adding consumer replicas
+(up to the number of partitions).
+
+**Delivery guarantees** (`reviewpulse/stream.py`):
+- Producer uses `acks="all"` with retries, and keys each message by `app:country:review_id`, so all
+  versions of one review land on the same partition, in order.
+- Consumer has auto-commit **off**. It writes each batch in **one Postgres transaction** and commits
+  Kafka offsets **only after** the transaction succeeds. If a pod dies in between, Kafka redelivers
+  the batch (at-least-once).
+- The upsert (`INSERT ... ON CONFLICT DO UPDATE`) is idempotent, so a redelivered message overwrites
+  the same row: the end state is the same as exactly-once.
+- Malformed messages (bad JSON, missing fields, rating outside 1-5) go to `reviews.dlq` instead of
+  crashing the consumer or blocking the partition.
+- On `SIGTERM` (a rolling update or scale-down), the consumer finishes its batch and commits before exiting.
+
+**Kubernetes details** (`k8s/`): Postgres and Kafka are StatefulSets with PersistentVolumeClaims;
+the app has readiness/liveness probes on Streamlit's health endpoint, zero-downtime rolling updates
+and `ClientIP` session affinity (each Streamlit session lives in one pod); every pod has CPU/memory
+requests and limits and runs as a non-root user; credentials come from a Secret and
+`DATABASE_URL` is assembled from it with `$(VAR)` expansion.
+
+### Run the full stack
+
+```bash
+# Option A: Docker Compose (one machine)
+docker compose up --build            # then open http://localhost:8501 → "Stored (pipeline)"
+docker compose up --scale consumer=3 # 3 consumers share the 3 partitions
+
+# Option B: Kubernetes (Docker Desktop's built-in cluster, minikube or kind)
+docker build -t reviewpulse:latest .
+kubectl apply -k k8s/
+kubectl -n reviewpulse get pods -w
+kubectl -n reviewpulse port-forward svc/app 8501:80   # open http://localhost:8501
+kubectl -n reviewpulse create job --from=cronjob/fetch-reviews fetch-now   # fetch right away
+```
+
+CLI (used by the containers, also handy locally):
+`python -m reviewpulse.cli {ingest,produce,consume,create-topics,count}`.
+
+## Run it locally
 
 ```bash
 git clone https://github.com/ishmeen-11/reviewpulse && cd reviewpulse
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
-pytest -q                 # 33 tests, no API key or network needed
+pytest -q                 # unit tests, no API key, network, Kafka or Postgres needed
 streamlit run app.py
 ```
 
@@ -110,7 +165,16 @@ rate, so quota problems aren't confused with agent mistakes. The latest report s
 
 ## Testing
 
-33 pytest tests run in CI on every push (GitHub Actions, Python 3.9, 3.11 and 3.12), with no network or API key:
+CI (GitHub Actions) runs three jobs on every push:
+- **unit**: 47 tests on Python 3.9, 3.11 and 3.12, with no network, API key, Kafka or Postgres
+- **integration**: a real Postgres and a real Kafka broker; checks upserts, that a failed batch rolls back
+  completely, and end-to-end Kafka → Postgres with every message sent twice plus a poison message
+  (expects no duplicates and one dead-lettered message)
+- **kubernetes**: builds the image, starts a kind cluster, deploys `k8s/`, waits for every component,
+  checks the 595 demo reviews flowed producer → Kafka → consumer → Postgres, and hits the app's health
+  check through its Service
+
+Unit tests cover:
 - ingest parsing and pagination with a fake HTTP session; SQLite upsert idempotency
 - regression detection catches the planted bad release and ignores stable ones
 - tool argument validation (bad types, out-of-range values, unknown tools)
@@ -118,6 +182,8 @@ rate, so quota problems aren't confused with agent mistakes. The latest report s
 - the real HTTP client against a local fake OpenAI-compatible server: tool-call message format,
   retries on 503, no retry on 401, honoring the provider's "retry after" time on 429
 - hybrid search finds synonyms that keyword search misses (with a toy encoder)
+- the streaming consumer with fake Kafka clients: offsets are not committed when the DB write fails,
+  redelivered batches don't duplicate rows, the latest edit of a review wins, poison messages go to the DLQ
 - LLM topic naming: JSON validation and per-topic fallback
 - the evaluation harness end to end, including catching a model that invents citations
 
@@ -139,18 +205,23 @@ rate, so quota problems aren't confused with agent mistakes. The latest report s
 
 ## Limitations and next steps
 
-- The RSS feed only returns ~500 recent reviews per app per country. Running ingestion on a schedule
-  (the SQLite store dedupes) builds history over time.
+- The RSS feed only returns ~500 recent reviews per app per country. The 6-hourly CronJob plus
+  idempotent upserts builds history over time.
+- Single-node Kafka and Postgres keep the demo cheap; production would run 3 brokers (replication
+  factor 3, `min.insync.replicas=2`) and managed Postgres with backups.
 - The evaluation set is synthetic. Next step: hand-label 50 real Apple Music reviews to evaluate on real data.
 - Add a reranker (cross-encoder) on top of hybrid search.
 - Multi-country comparison and alerting (e.g., Slack when a new release regresses).
+- Autoscale consumers on Kafka consumer lag (e.g., KEDA) instead of a fixed replica count.
 
 ## Project layout
 
 ```
 reviewpulse/
   ingest.py     App Store RSS → Review objects
-  store.py      SQLite storage (upsert, load)
+  store.py      SQLite / Postgres storage behind one interface (idempotent upsert, load)
+  stream.py     Kafka producer + consumer: batching, offset commits, dead-letter topic
+  cli.py        entry points for the containers (ingest, produce, consume, create-topics)
   analytics.py  release health, regressions, NMF topics, release diff, search
   tools.py      tool functions + JSON schemas + argument validation
   semantic.py   embeddings + hybrid search with Reciprocal Rank Fusion
@@ -160,6 +231,8 @@ reviewpulse/
   evaluation.py scoring and reporting for the agent eval
 eval/           question set + run_eval.py CLI
 app.py          Streamlit UI
-tests/          33 pytest tests (see Testing)
+tests/          pytest suite (unit + Postgres/Kafka integration, see Testing)
+k8s/            Kubernetes manifests (kubectl apply -k k8s/)
+Dockerfile, docker-compose.yml
 scripts/        synthetic demo data generator
 ```

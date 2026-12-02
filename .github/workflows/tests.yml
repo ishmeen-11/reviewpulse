@@ -1,7 +1,8 @@
 name: tests
 on: [push, pull_request]
+
 jobs:
-  test:
+  unit:
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -14,3 +15,93 @@ jobs:
           cache: pip
       - run: pip install -r requirements-dev.txt
       - run: pytest -q
+
+  # Real Postgres + real Kafka broker: the end-to-end streaming test runs here.
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 20
+      kafka:
+        image: apache/kafka:3.9.0
+        ports: ["9092:9092"]
+        env:
+          KAFKA_NODE_ID: "1"
+          KAFKA_PROCESS_ROLES: broker,controller
+          KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+          KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+          KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+          KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+          KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+          KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+          KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+          KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+          KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+    env:
+      REVIEWPULSE_TEST_PG: postgresql://postgres:postgres@localhost:5432/postgres
+      REVIEWPULSE_TEST_KAFKA: localhost:9092
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - name: Wait for Kafka
+        run: |
+          for i in $(seq 1 30); do
+            python -c "from kafka import KafkaAdminClient; KafkaAdminClient(bootstrap_servers='localhost:9092').list_topics()" && exit 0
+            sleep 2
+          done; exit 1
+      - run: pytest -q tests/test_pipeline.py -rs
+
+  # Build the image, deploy the whole stack to a throwaway Kubernetes cluster (kind),
+  # push the demo data through Kafka and check it lands in Postgres.
+  kubernetes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check docker-compose file
+        run: docker compose config -q
+      - name: Build image (without torch, for speed)
+        run: docker build --build-arg WITH_SEMANTIC=0 -t reviewpulse:latest .
+      - uses: helm/kind-action@v1
+        with:
+          cluster_name: reviewpulse
+      - name: Load image into the cluster
+        run: kind load docker-image reviewpulse:latest --name reviewpulse
+      - name: Deploy
+        run: kubectl apply -k k8s/
+      - name: Wait for the stack
+        run: |
+          kubectl -n reviewpulse rollout status statefulset/postgres --timeout=180s
+          kubectl -n reviewpulse rollout status statefulset/kafka --timeout=240s
+          kubectl -n reviewpulse wait --for=condition=complete job/create-topics --timeout=240s
+          kubectl -n reviewpulse wait --for=condition=complete job/seed-demo --timeout=240s
+          kubectl -n reviewpulse rollout status deployment/consumer --timeout=180s
+          kubectl -n reviewpulse rollout status deployment/app --timeout=240s
+      - name: Demo data flowed producer -> Kafka -> consumer -> Postgres
+        run: |
+          for i in $(seq 1 40); do
+            n=$(kubectl -n reviewpulse exec deploy/app -- python -m reviewpulse.cli count --app demo 2>/dev/null | tail -1)
+            echo "rows for demo app: $n"
+            [ "$n" = "595" ] && exit 0
+            sleep 3
+          done; exit 1
+      - name: App answers its health check through the Service
+        run: |
+          kubectl -n reviewpulse port-forward svc/app 8080:80 &
+          sleep 5
+          curl -fsS http://localhost:8080/_stcore/health
+      - name: Debug info
+        if: failure()
+        run: |
+          kubectl -n reviewpulse get all
+          kubectl -n reviewpulse describe pods | tail -100
+          kubectl -n reviewpulse logs -l app=consumer --tail=50
+          kubectl -n reviewpulse logs job/seed-demo --tail=50

@@ -13,7 +13,7 @@ from reviewpulse.ingest import fetch_reviews
 from reviewpulse.llm import ChatClient, LLMError
 from reviewpulse.llm_labels import label_topics
 from reviewpulse.semantic import load_encoder
-from reviewpulse.store import ReviewStore
+from reviewpulse.store import open_store
 from reviewpulse.tools import ReviewContext
 
 # App Store ids (the number after "id" in an apps.apple.com URL).
@@ -32,7 +32,8 @@ st.set_page_config(page_title="ReviewPulse", page_icon="📈", layout="wide")
 
 @st.cache_resource
 def get_store():
-    return ReviewStore(os.getenv("REVIEWPULSE_DB", "reviewpulse.db"))
+    # Postgres if DATABASE_URL is set (Docker / Kubernetes), else a local SQLite file
+    return open_store()
 
 
 @st.cache_data(ttl=3600, show_spinner="Fetching reviews from the App Store…")
@@ -40,6 +41,12 @@ def load_live(app_id: str, country: str, pages: int) -> pd.DataFrame:
     store = get_store()
     store.upsert(fetch_reviews(app_id, country=country, pages=pages))
     return store.load(app_id, country)
+
+
+@st.cache_data(ttl=60, show_spinner="Loading stored reviews…")
+def load_stored(app_id: str, country: str) -> pd.DataFrame:
+    # Reviews written by the Kafka consumer; no fetching from the UI
+    return get_store().load(app_id, country)
 
 
 @st.cache_data
@@ -78,14 +85,21 @@ def get_client():
 with st.sidebar:
     st.title("📈 ReviewPulse")
     st.caption("App Store review intelligence agent")
-    source = st.radio("Data", ["Live App Store", "Demo data (synthetic)"])
-    if source == "Live App Store":
-        choice = st.selectbox("App", [*PRESET_APPS, "Other (enter App ID)"])
+    sources = ["Live App Store", "Demo data (synthetic)"]
+    if os.getenv("DATABASE_URL"):
+        sources.insert(0, "Stored (pipeline)")
+    source = st.radio("Data", sources)
+    if source in ("Live App Store", "Stored (pipeline)"):
+        apps = dict(PRESET_APPS)
+        if source == "Stored (pipeline)":
+            apps = {"Demo Music (synthetic)": "demo", **apps}
+        choice = st.selectbox("App", [*apps, "Other (enter App ID)"])
         app_id = (st.text_input("App Store ID", placeholder="e.g. 1108187390")
-                  if choice.startswith("Other") else PRESET_APPS[choice])
+                  if choice.startswith("Other") else apps[choice])
         app_name = choice if not choice.startswith("Other") else f"App {app_id}"
         country = st.text_input("Country code", "us", max_chars=2).lower()
-        pages = st.slider("Pages (50 reviews each)", 1, 10, 10)
+        if source == "Live App Store":
+            pages = st.slider("Pages (50 reviews each)", 1, 10, 10)
     st.divider()
     semantic = st.toggle("Semantic search (embeddings)", value=True,
                          help="Hybrid keyword + embedding search. Falls back to keyword "
@@ -94,14 +108,15 @@ with st.sidebar:
                   help="Enables the chat agent and AI topic names. Without it you still "
                        "get the analytics and the automatic brief.")
 
-if source == "Live App Store":
+if source in ("Live App Store", "Stored (pipeline)"):
     if not app_id:
         st.info("Enter an App Store ID to begin.")
         st.stop()
     try:
-        df = load_live(app_id, country, pages)
+        df = (load_live(app_id, country, pages) if source == "Live App Store"
+              else load_stored(app_id, country))
     except Exception as exc:
-        st.error(f"Could not fetch reviews: {exc}")
+        st.error(f"Could not load reviews: {exc}")
         st.stop()
 else:
     df = load_demo()

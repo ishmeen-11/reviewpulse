@@ -1,0 +1,78 @@
+# Topic setup (runs once), a one-time seed of the demo dataset, and a CronJob
+# that fetches fresh App Store reviews every 6 hours and publishes them to Kafka.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: create-topics
+spec:
+  backoffLimit: 6
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: create-topics
+          image: reviewpulse:latest
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "reviewpulse.cli", "create-topics", "--partitions", "3"]
+          envFrom:
+            - configMapRef: { name: reviewpulse-config }
+            - secretRef: { name: postgres-credentials }
+          env:
+            # Kubernetes expands $(VAR) from variables defined above (envFrom included)
+            - name: DATABASE_URL
+              value: "postgresql://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_HOST):5432/$(POSTGRES_DB)"
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: seed-demo
+spec:
+  backoffLimit: 6
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: seed-demo
+          image: reviewpulse:latest
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "reviewpulse.cli", "produce",
+                    "--from-file", "data/sample_reviews.json"]
+          envFrom:
+            - configMapRef: { name: reviewpulse-config }
+            - secretRef: { name: postgres-credentials }
+          env:
+            # Kubernetes expands $(VAR) from variables defined above (envFrom included)
+            - name: DATABASE_URL
+              value: "postgresql://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_HOST):5432/$(POSTGRES_DB)"
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: fetch-reviews
+spec:
+  schedule: "0 */6 * * *"
+  concurrencyPolicy: Forbid          # never two fetches at once
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 600
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: fetch
+              image: reviewpulse:latest
+              imagePullPolicy: IfNotPresent
+              command: ["python", "-m", "reviewpulse.cli", "produce", "--app", "1108187390"]
+              envFrom:
+                - configMapRef: { name: reviewpulse-config }
+                - secretRef: { name: postgres-credentials }
+              env:
+                # Kubernetes expands $(VAR) from variables defined above (envFrom included)
+                - name: DATABASE_URL
+                  value: "postgresql://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_HOST):5432/$(POSTGRES_DB)"
+              resources:
+                requests: { cpu: 50m, memory: 128Mi }
+                limits: { memory: 512Mi }
