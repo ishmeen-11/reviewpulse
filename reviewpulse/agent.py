@@ -113,7 +113,8 @@ class ReviewAgent:
             return AgentResult(answer, trace, cited, bad)
 
         except Exception as exc:  # LLM down, rate-limited, bad key...
-            note = f"_LLM unavailable ({type(exc).__name__}); showing the automatic brief._\n\n"
+            note = (f"_LLM unavailable ({type(exc).__name__}: {str(exc)[:200]}); "
+                    f"showing the automatic brief._\n\n")
             return AgentResult(note + release_brief(self.ctx), trace, used_fallback=True)
 
 

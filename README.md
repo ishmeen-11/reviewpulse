@@ -19,7 +19,7 @@ in real reviews.
 | **Complaint themes** | TF-IDF + NMF topic model on 1-2★ reviews, plus each theme's share per version; the LLM names each theme from its example reviews (validated JSON, falls back to term labels) |
 | **Hybrid search** | Sentence embeddings (MiniLM) + TF-IDF fused with Reciprocal Rank Fusion, so "force closes" finds "crashes on launch" |
 | **Root cause of a bad release** | `release_diff`: which themes grew most versus the previous version |
-| **Ask ReviewPulse** | LLM agent (Groq, Llama 3.3 70B) that calls 5 tools and cites reviews as `[r:ID]` |
+| **Ask ReviewPulse** | LLM agent (Groq, GPT-OSS 120B by default) that calls 5 tools and cites reviews as `[r:ID]` |
 | **Grounding check** | Every citation is checked against the review ids the tools actually returned; anything else is removed and flagged |
 | **Works without an LLM** | Deterministic release brief from the same tools if there is no key or the API fails |
 | **Evaluation harness** | 24 questions with known answers, scored on tool selection, answer accuracy, citation precision and abstention |

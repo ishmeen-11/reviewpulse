@@ -2,7 +2,8 @@
 
 Defaults to Groq (free tier). Gemini and OpenAI also expose
 OpenAI-compatible endpoints, so switching is a config change:
-    Groq:   base_url=https://api.groq.com/openai/v1   model=llama-3.3-70b-versatile
+    Groq:   base_url=https://api.groq.com/openai/v1   model=openai/gpt-oss-120b
+    (Providers retire models; list yours with GET {base_url}/models and set LLM_MODEL.)
     Gemini: base_url=https://generativelanguage.googleapis.com/v1beta/openai
             model=gemini-2.0-flash
 """
@@ -15,7 +16,7 @@ import time
 import requests
 
 DEFAULT_BASE_URL = "https://api.groq.com/openai/v1"
-DEFAULT_MODEL = "llama-3.3-70b-versatile"
+DEFAULT_MODEL = "openai/gpt-oss-120b"
 
 
 class LLMError(RuntimeError):
