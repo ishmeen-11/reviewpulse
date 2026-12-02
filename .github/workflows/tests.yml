@@ -3,13 +3,14 @@ on: [push, pull_request]
 
 jobs:
   unit:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
+      fail-fast: false        # one Python version failing shouldn't cancel the others
       matrix:
-        python-version: ["3.9", "3.11", "3.12"]
+        python-version: ["3.10", "3.11", "3.12"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
@@ -18,7 +19,7 @@ jobs:
 
   # Real Postgres + real Kafka broker: the end-to-end streaming test runs here.
   integration:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgres:16-alpine
@@ -46,8 +47,8 @@ jobs:
       REVIEWPULSE_TEST_PG: postgresql://postgres:postgres@localhost:5432/postgres
       REVIEWPULSE_TEST_KAFKA: localhost:9092
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
           cache: pip
@@ -63,9 +64,9 @@ jobs:
   # Build the image, deploy the whole stack to a throwaway Kubernetes cluster (kind),
   # push the demo data through Kafka and check it lands in Postgres.
   kubernetes:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Check docker-compose file
         run: docker compose config -q
       - name: Build image (without torch, for speed)

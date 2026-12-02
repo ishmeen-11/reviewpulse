@@ -166,7 +166,7 @@ rate, so quota problems aren't confused with agent mistakes. The latest report s
 ## Testing
 
 CI (GitHub Actions) runs three jobs on every push:
-- **unit**: 47 tests on Python 3.9, 3.11 and 3.12, with no network, API key, Kafka or Postgres
+- **unit**: 47 tests on Python 3.10, 3.11 and 3.12, with no network, API key, Kafka or Postgres
 - **integration**: a real Postgres and a real Kafka broker; checks upserts, that a failed batch rolls back
   completely, and end-to-end Kafka → Postgres with every message sent twice plus a poison message
   (expects no duplicates and one dead-lettered message)
